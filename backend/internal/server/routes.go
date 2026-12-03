@@ -35,6 +35,22 @@ func (s *Server) SetupRoutes() {
 	walletGroup.DELETE("/:id", s.walletHandler.DeleteWallet)
 	walletGroup.POST("/:id/freeze", s.walletHandler.FreezeWallet)
 	walletGroup.POST("/:id/unfreeze", s.walletHandler.UnfreezeWallet)
+
+	categoryGroup := v1.Group("/transaction-categories", auth.JWTAuth(s.cfg, s.log, s.blacklistChecker))
+	categoryGroup.POST("", s.categoryHandler.CreateCategory)
+	categoryGroup.GET("/tree", s.categoryHandler.GetCategoryTree)
+	categoryGroup.GET("", s.categoryHandler.ListCategories)
+	categoryGroup.GET("/:id", s.categoryHandler.GetCategory)
+	categoryGroup.PUT("/:id", s.categoryHandler.UpdateCategory)
+	categoryGroup.DELETE("/:id", s.categoryHandler.DeleteCategory)
+
+	txGroup := v1.Group("/transactions", auth.JWTAuth(s.cfg, s.log, s.blacklistChecker))
+	txGroup.POST("", s.txHandler.CreateTransaction)
+	txGroup.GET("/summary", s.txHandler.GetSummary)
+	txGroup.GET("", s.txHandler.ListTransactions)
+	txGroup.GET("/:id", s.txHandler.GetTransaction)
+	txGroup.PUT("/:id", s.txHandler.UpdateTransaction)
+	txGroup.DELETE("/:id", s.txHandler.DeleteTransaction)
 }
 
 func (s *Server) healthCheck(c *echo.Context) error {

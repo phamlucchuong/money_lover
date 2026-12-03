@@ -1,0 +1,6 @@
+ALTER TABLE IF EXISTS transaction_categories RENAME CONSTRAINT transaction_categories_pkey TO categories_pkey;
+ALTER INDEX IF EXISTS idx_transaction_categories_user_parent_name_active RENAME TO idx_categories_user_parent_name_active;
+ALTER INDEX IF EXISTS idx_transaction_categories_deleted_at RENAME TO idx_categories_deleted_at;
+ALTER INDEX IF EXISTS idx_transaction_categories_parent_id RENAME TO idx_categories_parent_id;
+ALTER INDEX IF EXISTS idx_transaction_categories_user_id RENAME TO idx_categories_user_id;
+ALTER TABLE IF EXISTS transaction_categories RENAME TO categories;
