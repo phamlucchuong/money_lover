@@ -8,9 +8,13 @@ import (
 	"chuongpl/quan-ly-chi-tieu/internal/config"
 	"chuongpl/quan-ly-chi-tieu/internal/feature/auth"
 	"chuongpl/quan-ly-chi-tieu/internal/feature/user"
+	"chuongpl/quan-ly-chi-tieu/internal/features/category"
+	"chuongpl/quan-ly-chi-tieu/internal/features/transaction"
 	"chuongpl/quan-ly-chi-tieu/internal/features/wallet"
 	"chuongpl/quan-ly-chi-tieu/internal/platform/cache"
+	"chuongpl/quan-ly-chi-tieu/internal/platform/db"
 
+	"github.com/google/uuid"
 	"github.com/labstack/echo/v5"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
@@ -29,6 +33,10 @@ type Server struct {
 	authService      auth.Service
 	walletHandler    *wallet.Handler
 	walletService    wallet.Service
+	categoryHandler  *category.Handler
+	categoryService  category.Service
+	txHandler        *transaction.Handler
+	txService        transaction.Service
 }
 
 func NewServer(cfg *config.Config, log *slog.Logger, gormDB *gorm.DB, rdb *redis.Client) *Server {
@@ -54,6 +62,23 @@ func NewServer(cfg *config.Config, log *slog.Logger, gormDB *gorm.DB, rdb *redis
 	walletRepo := wallet.NewRepository(gormDB)
 	s.walletService = wallet.NewService(walletRepo, cfg, log)
 	s.walletHandler = wallet.NewHandler(s.walletService, cfg, log)
+
+	categoryRepo := category.NewRepository(gormDB)
+	txRepo := transaction.NewRepository(gormDB)
+	uow := db.NewGormUnitOfWork(gormDB)
+
+	usageChecker := func(ctx context.Context, userID, categoryID uuid.UUID) (bool, error) {
+		total, err := txRepo.CountByCategoryID(ctx, userID, categoryID)
+		if err != nil {
+			return false, err
+		}
+		return total > 0, nil
+	}
+	s.categoryService = category.NewService(categoryRepo, usageChecker, cfg, log)
+	s.categoryHandler = category.NewHandler(s.categoryService, cfg, log)
+
+	s.txService = transaction.NewService(txRepo, walletRepo, categoryRepo, transaction.NewUoWRunner(uow), cfg, log)
+	s.txHandler = transaction.NewHandler(s.txService, cfg, log)
 
 	s.echo.Validator = NewValidator()
 	s.setupMiddleware()

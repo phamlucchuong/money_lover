@@ -21,3 +21,15 @@ packages:
     interfaces:
       Repository:
       Service:
+
+  # Module 4: Category
+  chuongpl/quan-ly-chi-tieu/internal/features/category:
+    interfaces:
+      Repository:
+      Service:
+
+  # Module 5: Transaction
+  chuongpl/quan-ly-chi-tieu/internal/features/transaction:
+    interfaces:
+      Repository:
+      Service:
