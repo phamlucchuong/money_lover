@@ -8,6 +8,7 @@ import (
 	"chuongpl/quan-ly-chi-tieu/internal/config"
 	"chuongpl/quan-ly-chi-tieu/internal/feature/auth"
 	"chuongpl/quan-ly-chi-tieu/internal/feature/user"
+	"chuongpl/quan-ly-chi-tieu/internal/features/telegram"
 	"chuongpl/quan-ly-chi-tieu/internal/features/transaction"
 	"chuongpl/quan-ly-chi-tieu/internal/features/txcategory"
 	"chuongpl/quan-ly-chi-tieu/internal/features/wallet"
@@ -37,6 +38,9 @@ type Server struct {
 	categoryService  txcategory.Service
 	txHandler        *transaction.Handler
 	txService        transaction.Service
+	tgHandler        *telegram.Handler
+	tgService        telegram.Service
+	tgClient         telegram.BotClient
 }
 
 func NewServer(cfg *config.Config, log *slog.Logger, gormDB *gorm.DB, rdb *redis.Client) *Server {
@@ -80,6 +84,11 @@ func NewServer(cfg *config.Config, log *slog.Logger, gormDB *gorm.DB, rdb *redis
 	s.txService = transaction.NewService(txRepo, walletRepo, categoryRepo, transaction.NewUoWRunner(uow), cfg, log)
 	s.txHandler = transaction.NewHandler(s.txService, cfg, log)
 
+	tgRepo := telegram.NewRepository(gormDB)
+	s.tgClient = telegram.NewHTTPBotClient(cfg.TelegramAPIBase, cfg.TelegramBotToken)
+	s.tgService = telegram.NewService(tgRepo, redisCache, s.walletService, s.txService, s.categoryService, log)
+	s.tgHandler = telegram.NewHandler(s.tgService, cfg, log)
+
 	s.echo.Validator = NewValidator()
 	s.setupMiddleware()
 	s.SetupRoutes()
@@ -97,4 +106,15 @@ func (s *Server) Start(ctx context.Context) error {
 	}
 
 	return sc.Start(ctx, s.echo)
+}
+
+// StartTelegramPoller runs the Telegram long-polling loop. It returns
+// immediately (nil) when the bot is not configured, so the API works
+// without a token.
+func (s *Server) StartTelegramPoller(ctx context.Context) error {
+	if !s.cfg.TelegramEnabled || s.cfg.TelegramBotToken == "" {
+		s.log.Info("telegram bot disabled (set TELEGRAM_ENABLED=true and TELEGRAM_BOT_TOKEN to enable)")
+		return nil
+	}
+	return telegram.Poll(ctx, s.tgClient, s.tgService, s.log)
 }
