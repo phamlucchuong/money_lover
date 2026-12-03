@@ -33,3 +33,9 @@ packages:
     interfaces:
       Repository:
       Service:
+
+  # Module 6: Telegram
+  chuongpl/quan-ly-chi-tieu/internal/features/telegram:
+    interfaces:
+      Repository:
+      Service:

@@ -51,6 +51,11 @@ func (s *Server) SetupRoutes() {
 	txGroup.GET("/:id", s.txHandler.GetTransaction)
 	txGroup.PUT("/:id", s.txHandler.UpdateTransaction)
 	txGroup.DELETE("/:id", s.txHandler.DeleteTransaction)
+
+	tgGroup := v1.Group("/telegram", auth.JWTAuth(s.cfg, s.log, s.blacklistChecker))
+	tgGroup.POST("/link-code", s.tgHandler.CreateLinkCode)
+	tgGroup.GET("/account", s.tgHandler.GetAccount)
+	tgGroup.DELETE("/account", s.tgHandler.Unlink)
 }
 
 func (s *Server) healthCheck(c *echo.Context) error {
