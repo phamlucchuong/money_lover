@@ -24,6 +24,17 @@ func (s *Server) SetupRoutes() {
 	userGroup.GET("/:id", s.userHandler.GetUserByID)
 	userGroup.PUT("/:id", s.userHandler.UpdateUser)
 	userGroup.DELETE("/:id", s.userHandler.DeleteUser)
+
+	walletGroup := v1.Group("/wallets", auth.JWTAuth(s.cfg, s.log, s.blacklistChecker))
+	walletGroup.POST("", s.walletHandler.CreateWallet)
+	walletGroup.GET("/summary", s.walletHandler.GetSummary)
+	walletGroup.POST("/transfer", s.walletHandler.Transfer)
+	walletGroup.GET("", s.walletHandler.ListWallets)
+	walletGroup.GET("/:id", s.walletHandler.GetWallet)
+	walletGroup.PUT("/:id", s.walletHandler.UpdateWallet)
+	walletGroup.DELETE("/:id", s.walletHandler.DeleteWallet)
+	walletGroup.POST("/:id/freeze", s.walletHandler.FreezeWallet)
+	walletGroup.POST("/:id/unfreeze", s.walletHandler.UnfreezeWallet)
 }
 
 func (s *Server) healthCheck(c *echo.Context) error {

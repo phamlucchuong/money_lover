@@ -16,7 +16,7 @@ import (
 type envelope struct {
 	Data      json.RawMessage `json:"data,omitempty"`
 	Error     *apiErrorWire   `json:"error,omitempty"`
-	Meta      *paginationWire  `json:"meta,omitempty"`
+	Meta      *paginationWire `json:"meta,omitempty"`
 	TimeStamp string          `json:"timestamp"`
 }
 

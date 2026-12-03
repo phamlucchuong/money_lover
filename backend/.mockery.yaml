@@ -15,3 +15,9 @@ packages:
   chuongpl/quan-ly-chi-tieu/internal/feature/auth:
     interfaces:
       Service:
+
+  # Module 3: Wallet
+  chuongpl/quan-ly-chi-tieu/internal/features/wallet:
+    interfaces:
+      Repository:
+      Service:

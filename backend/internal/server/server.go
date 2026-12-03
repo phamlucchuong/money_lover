@@ -8,6 +8,7 @@ import (
 	"chuongpl/quan-ly-chi-tieu/internal/config"
 	"chuongpl/quan-ly-chi-tieu/internal/feature/auth"
 	"chuongpl/quan-ly-chi-tieu/internal/feature/user"
+	"chuongpl/quan-ly-chi-tieu/internal/features/wallet"
 	"chuongpl/quan-ly-chi-tieu/internal/platform/cache"
 
 	"github.com/labstack/echo/v5"
@@ -26,6 +27,8 @@ type Server struct {
 	userService      user.Service
 	authHandler      *auth.Handler
 	authService      auth.Service
+	walletHandler    *wallet.Handler
+	walletService    wallet.Service
 }
 
 func NewServer(cfg *config.Config, log *slog.Logger, gormDB *gorm.DB, rdb *redis.Client) *Server {
@@ -47,6 +50,10 @@ func NewServer(cfg *config.Config, log *slog.Logger, gormDB *gorm.DB, rdb *redis
 
 	s.authService = auth.NewService(s.userService, redisCache, cfg, log)
 	s.authHandler = auth.NewHandler(s.authService, cfg, log)
+
+	walletRepo := wallet.NewRepository(gormDB)
+	s.walletService = wallet.NewService(walletRepo, cfg, log)
+	s.walletHandler = wallet.NewHandler(s.walletService, cfg, log)
 
 	s.echo.Validator = NewValidator()
 	s.setupMiddleware()
