@@ -36,6 +36,9 @@ type Wallet struct {
 	IsDefault    bool           `gorm:"type:boolean;not null;default:false"`
 	Notification bool           `gorm:"type:boolean;not null;default:false"`
 	IsSummary    bool           `gorm:"type:boolean;not null;default:false"`
+	Icon         string         `gorm:"type:varchar(64);not null;default:''"`
+	Description  string         `gorm:"type:varchar(500);not null;default:''"`
+	IsFrozen     bool           `gorm:"type:boolean;not null;default:false"`
 	UserID       uuid.UUID      `gorm:"type:uuid;not null"`
 	CreatedAt    time.Time      `gorm:"type:timestamptz;not null;default:now()"`
 	UpdatedAt    time.Time      `gorm:"type:timestamptz;not null;default:now()"`
