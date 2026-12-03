@@ -59,10 +59,15 @@ frontend/dist/
 frontend/dist-ssr/
 frontend/*.local
 
-# ─── mcp-server (placeholder — will fill in when implemented) ───
+# ─── mcp-server (Python) ─────────────────────────────────────────
 mcp-server/node_modules/
 mcp-server/dist/
 mcp-server/build/
+mcp-server/.venv/
+mcp-server/*.egg-info/
+__pycache__/
+*.pyc
+.pytest_cache/
 
 # ─── Claude / AI tooling ─────────────────────────────────────────
 .claude/settings.local.json

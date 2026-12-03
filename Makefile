@@ -46,6 +46,15 @@ dc-build:
 run-be:
 	cd backend && go run ./cmd/server/main.go
 
+mcp-init:
+	cd mcp-server && python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+
+mcp-dev:
+	cd mcp-server && .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
+
+mcp-test:
+	cd mcp-server && .venv/bin/python -m pytest -q
+
 install-migrate:
 	go install -tags 'postgres' github.com/golang-migrate/migrate/v4/cmd/migrate@latest
 
