@@ -21,6 +21,9 @@ type Config struct {
 	JWTRefreshSecret       string   `mapstructure:"JWT_REFRESH_SECRET"`
 	AccessTokenExpiration  int64    `mapstructure:"ACCESS_TOKEN_EXPIRATION"`
 	RefreshTokenExpiration int64    `mapstructure:"REFRESH_TOKEN_EXPIRATION"`
+	TelegramBotToken       string   `mapstructure:"TELEGRAM_BOT_TOKEN"`
+	TelegramEnabled        bool     `mapstructure:"TELEGRAM_ENABLED"`
+	TelegramAPIBase        string   `mapstructure:"TELEGRAM_API_BASE"`
 }
 
 func LoadConfig() (*Config, error) {
@@ -42,6 +45,9 @@ func LoadConfig() (*Config, error) {
 	viper.SetDefault("JWT_REFRESH_SECRET", "your_jwt_refresh_secret")
 	viper.SetDefault("ACCESS_TOKEN_EXPIRATION", 5)      // 5 minutes
 	viper.SetDefault("REFRESH_TOKEN_EXPIRATION", 24*60) // 1 days
+	viper.SetDefault("TELEGRAM_BOT_TOKEN", "")
+	viper.SetDefault("TELEGRAM_ENABLED", false)
+	viper.SetDefault("TELEGRAM_API_BASE", "https://api.telegram.org")
 
 	_ = viper.ReadInConfig()
 
