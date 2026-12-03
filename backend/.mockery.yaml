@@ -23,7 +23,7 @@ packages:
       Service:
 
   # Module 4: Category
-  chuongpl/quan-ly-chi-tieu/internal/features/category:
+  chuongpl/quan-ly-chi-tieu/internal/features/txcategory:
     interfaces:
       Repository:
       Service:

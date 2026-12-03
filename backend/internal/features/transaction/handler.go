@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"chuongpl/quan-ly-chi-tieu/internal/config"
-	"chuongpl/quan-ly-chi-tieu/internal/features/category"
+	"chuongpl/quan-ly-chi-tieu/internal/features/txcategory"
 	"chuongpl/quan-ly-chi-tieu/internal/features/wallet"
 	"chuongpl/quan-ly-chi-tieu/internal/pkg"
 
@@ -46,7 +46,7 @@ func mapError(c *echo.Context, h *Handler, err error) error {
 	switch {
 	case errors.Is(err, ErrTransactionNotFound),
 		errors.Is(err, wallet.ErrWalletNotFound),
-		errors.Is(err, category.ErrCategoryNotFound),
+		errors.Is(err, txcategory.ErrCategoryNotFound),
 		errors.Is(err, ErrRelatedTransactionNotFound):
 		return pkg.JSONError(c, http.StatusNotFound, pkg.CodeNotFound, err.Error())
 	case errors.Is(err, wallet.ErrWalletFrozen):
@@ -225,9 +225,9 @@ func parseTransactionFilter(c *echo.Context) (TransactionFilter, error) {
 		filter.CategoryID = &id
 	}
 	if raw := c.QueryParam("type"); raw != "" {
-		t := category.CategoryType(raw)
+		t := txcategory.CategoryType(raw)
 		switch t {
-		case category.CategoryTypeExpense, category.CategoryTypeIncome, category.CategoryTypeDebt:
+		case txcategory.CategoryTypeExpense, txcategory.CategoryTypeIncome, txcategory.CategoryTypeDebt:
 			filter.Type = &t
 		default:
 			return filter, errors.New("invalid type")

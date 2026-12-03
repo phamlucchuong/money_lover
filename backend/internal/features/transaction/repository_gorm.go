@@ -26,7 +26,7 @@ func applyFilter(q *gorm.DB, filter TransactionFilter) *gorm.DB {
 		q = q.Where("transactions.category_id = ?", *filter.CategoryID)
 	}
 	if filter.Type != nil {
-		q = q.Where("categories.type = ?", string(*filter.Type))
+		q = q.Where("transaction_categories.type = ?", string(*filter.Type))
 	}
 	if filter.DateFrom != nil {
 		q = q.Where("transactions.occurred_at >= ?", *filter.DateFrom)
@@ -69,8 +69,8 @@ func (r *repository) GetAllByUserID(ctx context.Context, userID uuid.UUID, filte
 	countQ := r.db.WithContext(ctx).Model(&Transaction{}).Where("transactions.user_id = ? AND transactions.deleted_at IS NULL", userID)
 	listQ := r.db.WithContext(ctx).Model(&Transaction{}).Where("transactions.user_id = ? AND transactions.deleted_at IS NULL", userID)
 	if needsJoin {
-		countQ = countQ.Joins("JOIN categories ON categories.id = transactions.category_id")
-		listQ = listQ.Joins("JOIN categories ON categories.id = transactions.category_id")
+		countQ = countQ.Joins("JOIN transaction_categories ON transaction_categories.id = transactions.category_id")
+		listQ = listQ.Joins("JOIN transaction_categories ON transaction_categories.id = transactions.category_id")
 	}
 	countQ = applyFilter(countQ, filter)
 	listQ = applyFilter(listQ, filter)
@@ -137,8 +137,8 @@ func (r *repository) CountByRelatedID(ctx context.Context, userID, relatedID uui
 func (r *repository) SummaryByUserID(ctx context.Context, userID uuid.UUID, walletID *uuid.UUID, from, to *time.Time) ([]SummaryItem, error) {
 	var items []SummaryItem
 	q := r.db.WithContext(ctx).Table("transactions").
-		Select("CASE WHEN categories.type = 'DEBT' THEN transactions.debt_direction ELSE categories.type END AS type, wallets.currency AS currency, COALESCE(SUM(transactions.amount), 0) AS total, COUNT(*) AS count").
-		Joins("JOIN categories ON categories.id = transactions.category_id").
+		Select("CASE WHEN transaction_categories.type = 'DEBT' THEN transactions.debt_direction ELSE transaction_categories.type END AS type, wallets.currency AS currency, COALESCE(SUM(transactions.amount), 0) AS total, COUNT(*) AS count").
+		Joins("JOIN transaction_categories ON transaction_categories.id = transactions.category_id").
 		Joins("JOIN wallets ON wallets.id = transactions.wallet_id").
 		Where("transactions.user_id = ? AND transactions.exclude_from_report = FALSE AND transactions.deleted_at IS NULL", userID)
 	if walletID != nil {

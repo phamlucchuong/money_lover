@@ -1,4 +1,4 @@
-package category
+package txcategory
 
 import (
 	"time"
@@ -29,5 +29,5 @@ type Category struct {
 }
 
 func (Category) TableName() string {
-	return "categories"
+	return "transaction_categories"
 }

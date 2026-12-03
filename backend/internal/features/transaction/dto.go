@@ -3,7 +3,7 @@ package transaction
 import (
 	"time"
 
-	"chuongpl/quan-ly-chi-tieu/internal/features/category"
+	"chuongpl/quan-ly-chi-tieu/internal/features/txcategory"
 
 	"github.com/google/uuid"
 )
@@ -35,28 +35,28 @@ type UpdateTransactionRequest struct {
 }
 
 type TransactionResponse struct {
-	ID                   uuid.UUID             `json:"id"`
-	WalletID             uuid.UUID             `json:"wallet_id"`
-	CategoryID           uuid.UUID             `json:"category_id"`
-	CategoryType         category.CategoryType `json:"category_type"`
-	Amount               int64                 `json:"amount"`
-	SignedAmount         int64                 `json:"signed_amount"`
-	Note                 string                `json:"note"`
-	OccurredAt           time.Time             `json:"occurred_at"`
-	ExcludeFromReport    bool                  `json:"exclude_from_report"`
-	Attachments          []string              `json:"attachments"`
-	DebtDirection        *DebtDirection        `json:"debt_direction,omitempty"`
-	DebtStatus           DebtStatus            `json:"debt_status"`
-	RelatedTransactionID *uuid.UUID            `json:"related_transaction_id,omitempty"`
-	UserID               uuid.UUID             `json:"user_id"`
-	CreatedAt            time.Time             `json:"created_at"`
-	UpdatedAt            time.Time             `json:"updated_at"`
+	ID                   uuid.UUID               `json:"id"`
+	WalletID             uuid.UUID               `json:"wallet_id"`
+	CategoryID           uuid.UUID               `json:"category_id"`
+	CategoryType         txcategory.CategoryType `json:"category_type"`
+	Amount               int64                   `json:"amount"`
+	SignedAmount         int64                   `json:"signed_amount"`
+	Note                 string                  `json:"note"`
+	OccurredAt           time.Time               `json:"occurred_at"`
+	ExcludeFromReport    bool                    `json:"exclude_from_report"`
+	Attachments          []string                `json:"attachments"`
+	DebtDirection        *DebtDirection          `json:"debt_direction,omitempty"`
+	DebtStatus           DebtStatus              `json:"debt_status"`
+	RelatedTransactionID *uuid.UUID              `json:"related_transaction_id,omitempty"`
+	UserID               uuid.UUID               `json:"user_id"`
+	CreatedAt            time.Time               `json:"created_at"`
+	UpdatedAt            time.Time               `json:"updated_at"`
 }
 
 type TransactionFilter struct {
 	WalletID          *uuid.UUID
 	CategoryID        *uuid.UUID
-	Type              *category.CategoryType
+	Type              *txcategory.CategoryType
 	DateFrom          *time.Time
 	DateTo            *time.Time
 	DebtStatus        *DebtStatus

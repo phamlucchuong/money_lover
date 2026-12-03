@@ -8,8 +8,8 @@ import (
 	"chuongpl/quan-ly-chi-tieu/internal/config"
 	"chuongpl/quan-ly-chi-tieu/internal/feature/auth"
 	"chuongpl/quan-ly-chi-tieu/internal/feature/user"
-	"chuongpl/quan-ly-chi-tieu/internal/features/category"
 	"chuongpl/quan-ly-chi-tieu/internal/features/transaction"
+	"chuongpl/quan-ly-chi-tieu/internal/features/txcategory"
 	"chuongpl/quan-ly-chi-tieu/internal/features/wallet"
 	"chuongpl/quan-ly-chi-tieu/internal/platform/cache"
 	"chuongpl/quan-ly-chi-tieu/internal/platform/db"
@@ -33,8 +33,8 @@ type Server struct {
 	authService      auth.Service
 	walletHandler    *wallet.Handler
 	walletService    wallet.Service
-	categoryHandler  *category.Handler
-	categoryService  category.Service
+	categoryHandler  *txcategory.Handler
+	categoryService  txcategory.Service
 	txHandler        *transaction.Handler
 	txService        transaction.Service
 }
@@ -63,7 +63,7 @@ func NewServer(cfg *config.Config, log *slog.Logger, gormDB *gorm.DB, rdb *redis
 	s.walletService = wallet.NewService(walletRepo, cfg, log)
 	s.walletHandler = wallet.NewHandler(s.walletService, cfg, log)
 
-	categoryRepo := category.NewRepository(gormDB)
+	categoryRepo := txcategory.NewRepository(gormDB)
 	txRepo := transaction.NewRepository(gormDB)
 	uow := db.NewGormUnitOfWork(gormDB)
 
@@ -74,8 +74,8 @@ func NewServer(cfg *config.Config, log *slog.Logger, gormDB *gorm.DB, rdb *redis
 		}
 		return total > 0, nil
 	}
-	s.categoryService = category.NewService(categoryRepo, usageChecker, cfg, log)
-	s.categoryHandler = category.NewHandler(s.categoryService, cfg, log)
+	s.categoryService = txcategory.NewService(categoryRepo, usageChecker, cfg, log)
+	s.categoryHandler = txcategory.NewHandler(s.categoryService, cfg, log)
 
 	s.txService = transaction.NewService(txRepo, walletRepo, categoryRepo, transaction.NewUoWRunner(uow), cfg, log)
 	s.txHandler = transaction.NewHandler(s.txService, cfg, log)

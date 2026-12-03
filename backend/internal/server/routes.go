@@ -36,7 +36,7 @@ func (s *Server) SetupRoutes() {
 	walletGroup.POST("/:id/freeze", s.walletHandler.FreezeWallet)
 	walletGroup.POST("/:id/unfreeze", s.walletHandler.UnfreezeWallet)
 
-	categoryGroup := v1.Group("/categories", auth.JWTAuth(s.cfg, s.log, s.blacklistChecker))
+	categoryGroup := v1.Group("/transaction-categories", auth.JWTAuth(s.cfg, s.log, s.blacklistChecker))
 	categoryGroup.POST("", s.categoryHandler.CreateCategory)
 	categoryGroup.GET("/tree", s.categoryHandler.GetCategoryTree)
 	categoryGroup.GET("", s.categoryHandler.ListCategories)

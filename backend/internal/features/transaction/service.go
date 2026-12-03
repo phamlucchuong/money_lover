@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"chuongpl/quan-ly-chi-tieu/internal/config"
-	"chuongpl/quan-ly-chi-tieu/internal/features/category"
+	"chuongpl/quan-ly-chi-tieu/internal/features/txcategory"
 	"chuongpl/quan-ly-chi-tieu/internal/features/wallet"
 	"chuongpl/quan-ly-chi-tieu/internal/pkg"
 	"chuongpl/quan-ly-chi-tieu/internal/platform/db"
@@ -45,7 +45,7 @@ type Service interface {
 type TxRepos struct {
 	Transactions TransactionRepository
 	Wallets      wallet.Repository
-	Categories   category.Repository
+	Categories   txcategory.Repository
 }
 
 // TransactionRepository aliases Repository for use inside TxRepos.
@@ -70,7 +70,7 @@ func (r *uowRunner) Do(ctx context.Context, fn func(repos TxRepos) error) error 
 		return fn(TxRepos{
 			Transactions: NewRepository(tx),
 			Wallets:      wallet.NewRepository(tx),
-			Categories:   category.NewRepository(tx),
+			Categories:   txcategory.NewRepository(tx),
 		})
 	})
 }
@@ -78,13 +78,13 @@ func (r *uowRunner) Do(ctx context.Context, fn func(repos TxRepos) error) error 
 type service struct {
 	repo         Repository
 	walletRepo   wallet.Repository
-	categoryRepo category.Repository
+	categoryRepo txcategory.Repository
 	txRunner     TxRunner
 	cfg          *config.Config
 	log          *slog.Logger
 }
 
-func NewService(repo Repository, walletRepo wallet.Repository, categoryRepo category.Repository, txRunner TxRunner, cfg *config.Config, log *slog.Logger) Service {
+func NewService(repo Repository, walletRepo wallet.Repository, categoryRepo txcategory.Repository, txRunner TxRunner, cfg *config.Config, log *slog.Logger) Service {
 	return &service{
 		repo:         repo,
 		walletRepo:   walletRepo,
@@ -96,11 +96,11 @@ func NewService(repo Repository, walletRepo wallet.Repository, categoryRepo cate
 }
 
 // effect returns the signed balance delta for a transaction.
-func effect(categoryType category.CategoryType, direction *DebtDirection, amount int64) int64 {
+func effect(categoryType txcategory.CategoryType, direction *DebtDirection, amount int64) int64 {
 	switch categoryType {
-	case category.CategoryTypeIncome:
+	case txcategory.CategoryTypeIncome:
 		return amount
-	case category.CategoryTypeDebt:
+	case txcategory.CategoryTypeDebt:
 		if direction != nil && *direction == DebtDirectionCollect {
 			return amount
 		}
@@ -153,7 +153,7 @@ func validateAttachments(attachments []string) error {
 	return nil
 }
 
-func toResponse(tx *Transaction, categoryType category.CategoryType) *TransactionResponse {
+func toResponse(tx *Transaction, categoryType txcategory.CategoryType) *TransactionResponse {
 	attachments := []string(tx.Attachments)
 	if attachments == nil {
 		attachments = []string{}
@@ -178,11 +178,11 @@ func toResponse(tx *Transaction, categoryType category.CategoryType) *Transactio
 	}
 }
 
-func (s *service) loadCategory(ctx context.Context, userID, categoryID uuid.UUID) (*category.Category, error) {
+func (s *service) loadCategory(ctx context.Context, userID, categoryID uuid.UUID) (*txcategory.Category, error) {
 	c, err := s.categoryRepo.GetByUserAndID(ctx, userID, categoryID)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, category.ErrCategoryNotFound
+			return nil, txcategory.ErrCategoryNotFound
 		}
 		return nil, err
 	}
@@ -191,7 +191,7 @@ func (s *service) loadCategory(ctx context.Context, userID, categoryID uuid.UUID
 
 // resolveRelated validates a related (original loan) transaction for a new
 // collection: it must be an outstanding LEND of the same user.
-func resolveRelated(ctx context.Context, repo Repository, catRepo category.Repository, userID, relatedID uuid.UUID) (*Transaction, error) {
+func resolveRelated(ctx context.Context, repo Repository, catRepo txcategory.Repository, userID, relatedID uuid.UUID) (*Transaction, error) {
 	related, err := repo.GetByUserAndID(ctx, userID, relatedID)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -202,11 +202,11 @@ func resolveRelated(ctx context.Context, repo Repository, catRepo category.Repos
 	cat, err := catRepo.GetByUserAndID(ctx, userID, related.CategoryID)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, category.ErrCategoryNotFound
+			return nil, txcategory.ErrCategoryNotFound
 		}
 		return nil, err
 	}
-	if cat.Type != category.CategoryTypeDebt || related.DebtDirection == nil || *related.DebtDirection != DebtDirectionLend {
+	if cat.Type != txcategory.CategoryTypeDebt || related.DebtDirection == nil || *related.DebtDirection != DebtDirectionLend {
 		return nil, ErrRelatedMustBeLend
 	}
 	if related.DebtStatus == DebtStatusCompleted {
@@ -241,7 +241,7 @@ func (s *service) Create(ctx context.Context, userID uuid.UUID, req CreateTransa
 
 	var direction *DebtDirection
 	status := DebtStatusCompleted
-	if cat.Type == category.CategoryTypeDebt {
+	if cat.Type == txcategory.CategoryTypeDebt {
 		if req.DebtDirection == nil {
 			return nil, ErrDebtDirectionRequired
 		}
@@ -417,7 +417,7 @@ func (s *service) Update(ctx context.Context, userID, transactionID uuid.UUID, r
 	newStatus := tx.DebtStatus
 	newRelated := tx.RelatedTransactionID
 	unlinkRelatedID := (*uuid.UUID)(nil)
-	if newCat.Type != category.CategoryTypeDebt {
+	if newCat.Type != txcategory.CategoryTypeDebt {
 		if req.DebtDirection != nil || req.DebtStatus != nil {
 			return nil, ErrDebtFieldsNotAllowed
 		}

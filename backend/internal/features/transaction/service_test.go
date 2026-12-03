@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"chuongpl/quan-ly-chi-tieu/internal/features/category"
 	"chuongpl/quan-ly-chi-tieu/internal/features/transaction"
+	"chuongpl/quan-ly-chi-tieu/internal/features/txcategory"
 	"chuongpl/quan-ly-chi-tieu/internal/features/wallet"
 
 	"github.com/google/uuid"
@@ -99,11 +99,11 @@ func (f *fakeWalletRepo) Update(_ context.Context, w *wallet.Wallet) error {
 }
 
 type fakeCategoryRepo struct {
-	category.Repository
-	categories map[uuid.UUID]*category.Category
+	txcategory.Repository
+	categories map[uuid.UUID]*txcategory.Category
 }
 
-func (f *fakeCategoryRepo) GetByUserAndID(_ context.Context, userID, categoryID uuid.UUID) (*category.Category, error) {
+func (f *fakeCategoryRepo) GetByUserAndID(_ context.Context, userID, categoryID uuid.UUID) (*txcategory.Category, error) {
 	c, ok := f.categories[categoryID]
 	if !ok || c.UserID != userID {
 		return nil, gorm.ErrRecordNotFound
@@ -137,7 +137,7 @@ type fixture struct {
 func newFixture(walletType wallet.WalletType, balance int64) *fixture {
 	txs := newFakeTxRepo()
 	ws := &fakeWalletRepo{wallets: map[uuid.UUID]*wallet.Wallet{}}
-	cats := &fakeCategoryRepo{categories: map[uuid.UUID]*category.Category{}}
+	cats := &fakeCategoryRepo{categories: map[uuid.UUID]*txcategory.Category{}}
 	runner := &fakeRunner{txs: txs, ws: ws, cats: cats}
 	svc := transaction.NewService(txs, ws, cats, runner, nil, nil)
 
@@ -146,9 +146,9 @@ func newFixture(walletType wallet.WalletType, balance int64) *fixture {
 	ws.wallets[walletID] = &wallet.Wallet{ID: walletID, UserID: userID, Name: "Cash", WalletType: walletType, Currency: wallet.CurrencyVND, Amount: balance}
 
 	expID, incID, debtID := uuid.New(), uuid.New(), uuid.New()
-	cats.categories[expID] = &category.Category{ID: expID, UserID: userID, Name: "Food", Type: category.CategoryTypeExpense}
-	cats.categories[incID] = &category.Category{ID: incID, UserID: userID, Name: "Salary", Type: category.CategoryTypeIncome}
-	cats.categories[debtID] = &category.Category{ID: debtID, UserID: userID, Name: "Loans", Type: category.CategoryTypeDebt}
+	cats.categories[expID] = &txcategory.Category{ID: expID, UserID: userID, Name: "Food", Type: txcategory.CategoryTypeExpense}
+	cats.categories[incID] = &txcategory.Category{ID: incID, UserID: userID, Name: "Salary", Type: txcategory.CategoryTypeIncome}
+	cats.categories[debtID] = &txcategory.Category{ID: debtID, UserID: userID, Name: "Loans", Type: txcategory.CategoryTypeDebt}
 
 	return &fixture{svc: svc, txs: txs, ws: ws, cats: cats, userID: userID, walletID: walletID, expCat: expID, incCat: incID, debtCat: debtID}
 }

@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"chuongpl/quan-ly-chi-tieu/internal/config"
-	"chuongpl/quan-ly-chi-tieu/internal/features/category"
 	"chuongpl/quan-ly-chi-tieu/internal/features/transaction"
+	"chuongpl/quan-ly-chi-tieu/internal/features/txcategory"
 	"chuongpl/quan-ly-chi-tieu/internal/features/wallet"
 	"chuongpl/quan-ly-chi-tieu/internal/pkg"
 
@@ -104,7 +104,7 @@ func TestHandler_CreateTransaction_Success(t *testing.T) {
 	svc := &fakeService{
 		createFn: func(_ context.Context, uid uuid.UUID, req transaction.CreateTransactionRequest) (*transaction.TransactionResponse, error) {
 			require.Equal(t, userID, uid)
-			return &transaction.TransactionResponse{ID: uuid.New(), Amount: req.Amount, CategoryType: category.CategoryTypeExpense}, nil
+			return &transaction.TransactionResponse{ID: uuid.New(), Amount: req.Amount, CategoryType: txcategory.CategoryTypeExpense}, nil
 		},
 	}
 	e := newTxTestServer(userID, svc)
