@@ -172,7 +172,6 @@ func (f *fakeRepo) TotalsByCurrency(_ context.Context, _ uuid.UUID) (map[string]
 }
 
 func strPtr(s string) *string { return &s }
-func boolPtr(b bool) *bool    { return &b }
 func i64Ptr(n int64) *int64   { return &n }
 
 func TestService_Create_Success(t *testing.T) {
