@@ -51,6 +51,62 @@ func TestClient_GetMe_APIError(t *testing.T) {
 	require.Contains(t, err.Error(), "Unauthorized")
 }
 
+func TestClient_SetWebhook_PayloadShape(t *testing.T) {
+	_, client := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "/bottest-token/setWebhook", r.URL.Path)
+		require.Equal(t, http.MethodPost, r.Method)
+		var body map[string]any
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		require.Equal(t, "https://example.com/api/v1/telegram/webhook", body["url"])
+		require.Equal(t, "s3cr3t", body["secret_token"])
+		require.Equal(t, true, body["drop_pending_updates"])
+		require.Equal(t, []any{"message"}, body["allowed_updates"])
+		writeAPIResult(t, w, true)
+	})
+
+	require.NoError(t, client.SetWebhook(context.Background(), "https://example.com/api/v1/telegram/webhook", "s3cr3t"))
+}
+
+func TestClient_SetWebhook_OmitsEmptySecret(t *testing.T) {
+	_, client := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		_, present := body["secret_token"]
+		require.False(t, present, "empty secret must be omitted, Telegram rejects it")
+		writeAPIResult(t, w, true)
+	})
+
+	require.NoError(t, client.SetWebhook(context.Background(), "https://example.com/wh", ""))
+}
+
+func TestClient_DeleteWebhook_PostsDropPending(t *testing.T) {
+	_, client := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "/bottest-token/deleteWebhook", r.URL.Path)
+		var body map[string]any
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		require.Equal(t, true, body["drop_pending_updates"])
+		writeAPIResult(t, w, true)
+	})
+
+	require.NoError(t, client.DeleteWebhook(context.Background()))
+}
+
+func TestClient_GetWebhookInfo_Parses(t *testing.T) {
+	_, client := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "/bottest-token/getWebhookInfo", r.URL.Path)
+		writeAPIResult(t, w, map[string]any{
+			"url":                    "https://example.com/api/v1/telegram/webhook",
+			"has_custom_certificate": false,
+			"pending_update_count":   2,
+		})
+	})
+
+	info, err := client.GetWebhookInfo(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, "https://example.com/api/v1/telegram/webhook", info.URL)
+	require.Equal(t, 2, info.PendingUpdateCount)
+}
+
 func TestClient_SendMessage_PostsJSON(t *testing.T) {
 	_, client := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, http.MethodPost, r.Method)
