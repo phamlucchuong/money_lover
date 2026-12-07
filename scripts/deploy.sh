@@ -125,6 +125,15 @@ case "${ALLOWED_ORIGINS:-}" in
   "") log_error "ALLOWED_ORIGINS is empty in backend/.env"; fail=1 ;;
 esac
 
+if [ "${TELEGRAM_ENABLED:-false}" = "true" ]; then
+  case "${TELEGRAM_WEBHOOK_URL:-}" in
+    https://*) ;;
+    *) log_error "TELEGRAM_ENABLED=true but TELEGRAM_WEBHOOK_URL is not an https:// URL (bot uses webhook-only, no polling)"; fail=1 ;;
+  esac
+  _tg="${TELEGRAM_WEBHOOK_SECRET:-}"
+  [ "${#_tg}" -ge 32 ] || { log_error "TELEGRAM_WEBHOOK_SECRET too short (want >= 32 chars, openssl rand -hex 32)"; fail=1; }
+fi
+
 if [ "${BACKEND_URL:-}" != "http://backend:8080" ]; then
   log_warn "BACKEND_URL=${BACKEND_URL:-<unset>} in mcp-server/.env — inside compose it must be http://backend:8080."
 fi

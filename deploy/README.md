@@ -52,8 +52,12 @@ JWT_REFRESH_SECRET=<openssl rand -hex 32, khác access>
 ACCESS_TOKEN_EXPIRATION=5
 REFRESH_TOKEN_EXPIRATION=1440
 ALLOWED_ORIGINS=https://<domain-của-bạn>
+# Webhook-only bot (không long-polling): Telegram gọi ngược vào URL công khai.
+# Trên EC2 có domain: https://<domain>/api/v1/telegram/webhook
 TELEGRAM_ENABLED=false
 TELEGRAM_BOT_TOKEN=
+TELEGRAM_WEBHOOK_URL=https://<domain-của-bạn>/api/v1/telegram/webhook
+TELEGRAM_WEBHOOK_SECRET=<openssl rand -hex 32>
 TELEGRAM_API_BASE=https://api.telegram.org
 ```
 
