@@ -1,6 +1,7 @@
 package telegram
 
 import (
+	"crypto/subtle"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -17,17 +18,23 @@ import (
 // import cycle.
 const userIDContextKey = "user_id"
 
+// telegramSecretHeader is set by Telegram on every webhook delivery when
+// secret_token was provided at setWebhook time.
+const telegramSecretHeader = "X-Telegram-Bot-Api-Secret-Token"
+
 type Handler struct {
-	svc Service
-	cfg *config.Config
-	log *slog.Logger
+	svc    Service
+	client BotClient
+	cfg    *config.Config
+	log    *slog.Logger
 }
 
-func NewHandler(svc Service, cfg *config.Config, log *slog.Logger) *Handler {
+func NewHandler(svc Service, client BotClient, cfg *config.Config, log *slog.Logger) *Handler {
 	return &Handler{
-		svc: svc,
-		cfg: cfg,
-		log: log,
+		svc:    svc,
+		client: client,
+		cfg:    cfg,
+		log:    log,
 	}
 }
 
@@ -85,6 +92,31 @@ func (h *Handler) GetAccount(c *echo.Context) error {
 	}
 
 	return pkg.JSONOK(c, accountResponse{Linked: true, TelegramID: account.TelegramID, Username: account.Username})
+}
+
+// Webhook receives Bot API updates POSTed by Telegram. It is intentionally
+// public (no JWT): the caller is Telegram, not the user, and authenticity
+// comes from the secret-token header registered at setWebhook time.
+// POST /api/v1/telegram/webhook
+func (h *Handler) Webhook(c *echo.Context) error {
+	if secret := h.cfg.TelegramWebhookSecret; secret != "" {
+		got := c.Request().Header.Get(telegramSecretHeader)
+		if subtle.ConstantTimeCompare([]byte(got), []byte(secret)) != 1 {
+			return pkg.JSONError(c, http.StatusUnauthorized, pkg.CodeUnauthorized, "unauthorized")
+		}
+	}
+
+	var update Update
+	if err := c.Bind(&update); err != nil {
+		return pkg.JSONError(c, http.StatusBadRequest, pkg.CodeBadRequest, "invalid request data")
+	}
+
+	if err := h.svc.HandleUpdate(c.Request().Context(), h.client, update); err != nil {
+		h.log.Error("telegram webhook handle failed", slog.Int64("update_id", update.UpdateID), slog.String("error", err.Error()))
+		return pkg.JSONError(c, http.StatusInternalServerError, pkg.CodeInternalServerError, "internal server error")
+	}
+
+	return pkg.JSONOK(c, map[string]any{"ok": true})
 }
 
 // Unlink removes the Telegram link for the current user.

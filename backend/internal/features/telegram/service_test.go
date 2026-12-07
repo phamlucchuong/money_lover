@@ -30,8 +30,12 @@ func (f *fakeClient) GetMe(_ context.Context) (int64, string, error) {
 	return 1, "moneybot", nil
 }
 
-func (f *fakeClient) GetUpdates(_ context.Context, _ int64, _ int) ([]telegram.Update, error) {
-	return nil, nil
+func (f *fakeClient) SetWebhook(_ context.Context, _, _ string) error { return nil }
+
+func (f *fakeClient) DeleteWebhook(_ context.Context) error { return nil }
+
+func (f *fakeClient) GetWebhookInfo(_ context.Context) (*telegram.WebhookInfo, error) {
+	return &telegram.WebhookInfo{}, nil
 }
 
 func (f *fakeClient) SendMessage(_ context.Context, chatID int64, text string) error {

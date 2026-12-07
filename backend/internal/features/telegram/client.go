@@ -7,16 +7,19 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
-	"strconv"
 	"time"
 )
 
 // BotClient is the subset of the Telegram Bot API the chatbot needs.
 // HTTPBotClient is the production implementation; tests fake this.
+//
+// Updates arrive via webhook POSTs (see Handler.Webhook), so there is no
+// long-polling here: no GetUpdates loop.
 type BotClient interface {
 	GetMe(ctx context.Context) (id int64, username string, err error)
-	GetUpdates(ctx context.Context, offset int64, timeoutSec int) ([]Update, error)
+	SetWebhook(ctx context.Context, webhookURL, secretToken string) error
+	DeleteWebhook(ctx context.Context) error
+	GetWebhookInfo(ctx context.Context) (*WebhookInfo, error)
 	SendMessage(ctx context.Context, chatID int64, text string) error
 }
 
@@ -40,7 +43,7 @@ func (c *HTTPBotClient) endpoint(method string) string {
 	return c.baseURL + "/bot" + c.token + "/" + method
 }
 
-func (c *HTTPBotClient) do(ctx context.Context, httpMethod, apiMethod string, query url.Values, body any, out any) error {
+func (c *HTTPBotClient) do(ctx context.Context, httpMethod, apiMethod string, body any, out any) error {
 	var reqBody io.Reader
 	if body != nil {
 		raw, err := json.Marshal(body)
@@ -50,12 +53,7 @@ func (c *HTTPBotClient) do(ctx context.Context, httpMethod, apiMethod string, qu
 		reqBody = bytes.NewReader(raw)
 	}
 
-	endpoint := c.endpoint(apiMethod)
-	if len(query) > 0 {
-		endpoint += "?" + query.Encode()
-	}
-
-	req, err := http.NewRequestWithContext(ctx, httpMethod, endpoint, reqBody)
+	req, err := http.NewRequestWithContext(ctx, httpMethod, c.endpoint(apiMethod), reqBody)
 	if err != nil {
 		return err
 	}
@@ -92,30 +90,44 @@ func (c *HTTPBotClient) do(ctx context.Context, httpMethod, apiMethod string, qu
 
 func (c *HTTPBotClient) GetMe(ctx context.Context) (int64, string, error) {
 	var info botInfo
-	if err := c.do(ctx, http.MethodGet, "getMe", nil, nil, &info); err != nil {
+	if err := c.do(ctx, http.MethodGet, "getMe", nil, &info); err != nil {
 		return 0, "", err
 	}
 	return info.ID, info.Username, nil
 }
 
-func (c *HTTPBotClient) GetUpdates(ctx context.Context, offset int64, timeoutSec int) ([]Update, error) {
-	query := url.Values{}
-	if offset > 0 {
-		query.Set("offset", strconv.FormatInt(offset, 10))
+// SetWebhook registers the public HTTPS URL Telegram POSTs updates to.
+// drop_pending_updates clears the queue left over from polling so the
+// cutover doesn't replay stale updates.
+func (c *HTTPBotClient) SetWebhook(ctx context.Context, webhookURL, secretToken string) error {
+	payload := map[string]any{
+		"url":                  webhookURL,
+		"allowed_updates":      []string{"message"},
+		"drop_pending_updates": true,
 	}
-	query.Set("timeout", strconv.Itoa(timeoutSec))
-	query.Set("allowed_updates", `["message"]`)
+	if secretToken != "" {
+		payload["secret_token"] = secretToken
+	}
+	return c.do(ctx, http.MethodPost, "setWebhook", payload, nil)
+}
 
-	var updates updatesResult
-	if err := c.do(ctx, http.MethodGet, "getUpdates", query, nil, &updates); err != nil {
+func (c *HTTPBotClient) DeleteWebhook(ctx context.Context) error {
+	return c.do(ctx, http.MethodPost, "deleteWebhook", map[string]any{
+		"drop_pending_updates": true,
+	}, nil)
+}
+
+func (c *HTTPBotClient) GetWebhookInfo(ctx context.Context) (*WebhookInfo, error) {
+	var info WebhookInfo
+	if err := c.do(ctx, http.MethodGet, "getWebhookInfo", nil, &info); err != nil {
 		return nil, err
 	}
-	return updates, nil
+	return &info, nil
 }
 
 func (c *HTTPBotClient) SendMessage(ctx context.Context, chatID int64, text string) error {
 	var sent sentMessage
-	return c.do(ctx, http.MethodPost, "sendMessage", nil, map[string]any{
+	return c.do(ctx, http.MethodPost, "sendMessage", map[string]any{
 		"chat_id": chatID,
 		"text":    text,
 	}, &sent)

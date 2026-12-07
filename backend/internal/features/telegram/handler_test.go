@@ -43,7 +43,7 @@ func (rv *realValidator) Validate(i any) error { return rv.v.Struct(i) }
 func newTgTestServer(userID uuid.UUID, svc telegram.Service) *echo.Echo {
 	e := echo.New()
 	e.Validator = &realValidator{v: validator.New()}
-	h := telegram.NewHandler(svc, &config.Config{Environment: "test"}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	h := telegram.NewHandler(svc, nil, &config.Config{Environment: "test"}, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 
 	v1 := e.Group("/api/v1")
 	g := v1.Group("/telegram")

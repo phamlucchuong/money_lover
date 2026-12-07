@@ -72,11 +72,11 @@ func main() {
 
 	srv := server.NewServer(cfg, log, gormDB, rdb)
 
-	go func() {
-		if err := srv.StartTelegramPoller(ctx); err != nil {
-			log.Error("telegram poller exited with error", slog.Any("error", err))
-		}
-	}()
+	// Register the Telegram webhook (no-op unless enabled with a public URL).
+	// A failure here must not take the API down, so it is logged only.
+	if err := srv.SetupTelegramWebhook(ctx); err != nil {
+		log.Error("telegram webhook setup failed", slog.Any("error", err))
+	}
 
 	log.Info("shutting down server", slog.String("port", cfg.Port))
 	if err := srv.Start(ctx); err != nil {

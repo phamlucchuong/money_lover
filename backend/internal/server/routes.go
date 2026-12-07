@@ -56,6 +56,10 @@ func (s *Server) SetupRoutes() {
 	tgGroup.POST("/link-code", s.tgHandler.CreateLinkCode)
 	tgGroup.GET("/account", s.tgHandler.GetAccount)
 	tgGroup.DELETE("/account", s.tgHandler.Unlink)
+
+	// Public: called by Telegram servers, not by users. Authenticity comes
+	// from the secret-token header, not JWT (see Handler.Webhook).
+	v1.POST("/telegram/webhook", s.tgHandler.Webhook)
 }
 
 func (s *Server) healthCheck(c *echo.Context) error {

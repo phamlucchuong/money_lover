@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -87,7 +88,7 @@ func NewServer(cfg *config.Config, log *slog.Logger, gormDB *gorm.DB, rdb *redis
 	tgRepo := telegram.NewRepository(gormDB)
 	s.tgClient = telegram.NewHTTPBotClient(cfg.TelegramAPIBase, cfg.TelegramBotToken)
 	s.tgService = telegram.NewService(tgRepo, redisCache, s.walletService, s.txService, s.categoryService, log)
-	s.tgHandler = telegram.NewHandler(s.tgService, cfg, log)
+	s.tgHandler = telegram.NewHandler(s.tgService, s.tgClient, cfg, log)
 
 	s.echo.Validator = NewValidator()
 	s.setupMiddleware()
@@ -108,13 +109,25 @@ func (s *Server) Start(ctx context.Context) error {
 	return sc.Start(ctx, s.echo)
 }
 
-// StartTelegramPoller runs the Telegram long-polling loop. It returns
-// immediately (nil) when the bot is not configured, so the API works
-// without a token.
-func (s *Server) StartTelegramPoller(ctx context.Context) error {
+// SetupTelegramWebhook registers the public webhook URL with Telegram so
+// bot updates arrive as POSTs to /api/v1/telegram/webhook instead of
+// long-polling. It is a no-op when the bot is disabled or no webhook URL
+// is configured (e.g. local dev without a public tunnel).
+func (s *Server) SetupTelegramWebhook(ctx context.Context) error {
 	if !s.cfg.TelegramEnabled || s.cfg.TelegramBotToken == "" {
 		s.log.Info("telegram bot disabled (set TELEGRAM_ENABLED=true and TELEGRAM_BOT_TOKEN to enable)")
 		return nil
 	}
-	return telegram.Poll(ctx, s.tgClient, s.tgService, s.log)
+	if s.cfg.TelegramWebhookURL == "" {
+		s.log.Warn("telegram enabled but TELEGRAM_WEBHOOK_URL is empty; bot will not receive updates")
+		return nil
+	}
+	if _, _, err := s.tgClient.GetMe(ctx); err != nil {
+		return fmt.Errorf("telegram getMe: %w", err)
+	}
+	if err := s.tgClient.SetWebhook(ctx, s.cfg.TelegramWebhookURL, s.cfg.TelegramWebhookSecret); err != nil {
+		return fmt.Errorf("telegram setWebhook: %w", err)
+	}
+	s.log.Info("telegram webhook registered", slog.String("url", s.cfg.TelegramWebhookURL))
+	return nil
 }

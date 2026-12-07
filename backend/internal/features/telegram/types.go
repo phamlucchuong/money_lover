@@ -30,11 +30,19 @@ type apiResponse[T any] struct {
 	Result      T      `json:"result"`
 }
 
-type updatesResult []Update
-
 type sentMessage struct {
 	MessageID int64 `json:"message_id"`
 	Chat      Chat  `json:"chat"`
+}
+
+// WebhookInfo mirrors Telegram's getWebhookInfo result. Used by ops to
+// verify the webhook registration (url, backlog, last error).
+type WebhookInfo struct {
+	URL                  string `json:"url"`
+	HasCustomCertificate bool   `json:"has_custom_certificate"`
+	PendingUpdateCount   int    `json:"pending_update_count"`
+	LastErrorDate        *int64 `json:"last_error_date,omitempty"`
+	LastErrorMessage     string `json:"last_error_message,omitempty"`
 }
 
 type botInfo struct {

@@ -51,31 +51,6 @@ func TestClient_GetMe_APIError(t *testing.T) {
 	require.Contains(t, err.Error(), "Unauthorized")
 }
 
-func TestClient_GetUpdates_QueryShape(t *testing.T) {
-	_, client := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "42", r.URL.Query().Get("offset"))
-		require.Equal(t, "30", r.URL.Query().Get("timeout"))
-		writeAPIResult(t, w, []any{
-			map[string]any{
-				"update_id": 42,
-				"message": map[string]any{
-					"message_id": 7,
-					"from":       map[string]any{"id": 111, "username": "alice"},
-					"chat":       map[string]any{"id": 111},
-					"text":       "/wallets",
-				},
-			},
-		})
-	})
-
-	updates, err := client.GetUpdates(context.Background(), 42, 30)
-	require.NoError(t, err)
-	require.Len(t, updates, 1)
-	require.Equal(t, int64(42), updates[0].UpdateID)
-	require.Equal(t, "/wallets", updates[0].Message.Text)
-	require.Equal(t, "alice", updates[0].Message.From.Username)
-}
-
 func TestClient_SendMessage_PostsJSON(t *testing.T) {
 	_, client := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
 		require.Equal(t, http.MethodPost, r.Method)
