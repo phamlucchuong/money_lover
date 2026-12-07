@@ -281,3 +281,65 @@ func TestHandler_Logout_RequiresJWT(t *testing.T) {
 
 	require.Equal(t, http.StatusUnauthorized, rec.Code)
 }
+
+// TestHandler_Refresh_ViaAuthorizationHeader asserts the mobile fallback:
+// no cookie but Authorization: Bearer <refresh> is accepted.
+func TestHandler_Refresh_ViaAuthorizationHeader(t *testing.T) {
+	svcMock := authmocks.NewMockService(t)
+	svcMock.EXPECT().
+		RefreshToken(mock.Anything, "header.token").
+		Return(&auth.AuthResponse{Authenticated: true, AccessToken: "a", RefreshToken: "r"}, nil)
+
+	e := newAuthTestServer(t, svcMock)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/refresh", nil)
+	req.Header.Set("Authorization", "Bearer header.token")
+	rec := httptest.NewRecorder()
+	e.ServeHTTP(rec, req)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+}
+
+// TestHandler_Refresh_ViaJSONBody asserts the non-browser fallback:
+// {"refresh_token": "..."} body is accepted when no cookie/header exists.
+func TestHandler_Refresh_ViaJSONBody(t *testing.T) {
+	svcMock := authmocks.NewMockService(t)
+	svcMock.EXPECT().
+		RefreshToken(mock.Anything, "body.token").
+		Return(&auth.AuthResponse{Authenticated: true, AccessToken: "a", RefreshToken: "r"}, nil)
+
+	e := newAuthTestServer(t, svcMock)
+
+	rec := doJSON(t, e, http.MethodPost, "/api/v1/auth/refresh", auth.RefreshTokenRequest{
+		RefreshToken: "body.token",
+	})
+
+	require.Equal(t, http.StatusOK, rec.Code)
+}
+
+// TestHandler_Login_ProdCookiesSecure asserts production cookies flip to
+// Secure + SameSite=Strict for cross-site safety.
+func TestHandler_Login_ProdCookiesSecure(t *testing.T) {
+	svcMock := authmocks.NewMockService(t)
+	svcMock.EXPECT().
+		Login(mock.Anything, mock.Anything).
+		Return(&auth.AuthResponse{Authenticated: true, AccessToken: "a", RefreshToken: "r"}, nil)
+
+	e := echo.New()
+	e.Validator = &realValidator{v: validator.New()}
+	prodCfg := testConfig()
+	prodCfg.Environment = "production"
+	h := auth.NewHandler(svcMock, prodCfg, nopLogger())
+	e.POST("/api/v1/auth/login", h.Login)
+
+	rec := doJSON(t, e, http.MethodPost, "/api/v1/auth/login", auth.LoginRequest{
+		Email: "a@b.co", Password: "hunter2hunter",
+	})
+	require.Equal(t, http.StatusOK, rec.Code)
+	cookies := rec.Result().Cookies()
+	require.NotEmpty(t, cookies)
+	for _, c := range cookies {
+		assert.True(t, c.Secure, "prod cookies must require Secure")
+		assert.Equal(t, http.SameSiteStrictMode, c.SameSite)
+	}
+}
