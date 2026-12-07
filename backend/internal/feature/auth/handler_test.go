@@ -191,7 +191,8 @@ func TestHandler_Login_Success(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, rec.Code)
 
-	// Both cookies should be set with HttpOnly + Secure + SameSite=Strict.
+	// Non-prod env uses HttpOnly + non-Secure + SameSite=Lax so cookies
+	// work over http://localhost. Prod flips to Secure + Strict.
 	cookies := rec.Result().Cookies()
 	var accessCookie, refreshCookie *http.Cookie
 	for _, c := range cookies {
@@ -207,8 +208,8 @@ func TestHandler_Login_Success(t *testing.T) {
 	assert.Equal(t, "access.jwt.token", accessCookie.Value)
 	assert.Equal(t, "refresh.jwt.token", refreshCookie.Value)
 	assert.True(t, accessCookie.HttpOnly)
-	assert.True(t, accessCookie.Secure)
-	assert.Equal(t, http.SameSiteStrictMode, accessCookie.SameSite)
+	assert.False(t, accessCookie.Secure, "non-prod cookies must not require Secure")
+	assert.Equal(t, http.SameSiteLaxMode, accessCookie.SameSite)
 	assert.True(t, accessCookie.Expires.After(time.Now()), "access cookie should expire in the future")
 }
 
