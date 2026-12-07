@@ -41,7 +41,13 @@ dc-ps:
 	docker compose -f docker-compose.yaml ps
 
 dc-build:
-	docker-compose -f docker-compose.yaml build
+	docker compose -f docker-compose.yaml build
+
+deploy-prod:
+	bash scripts/deploy.sh
+
+deploy-check:
+	bash scripts/deploy.sh --check-only
 
 run-be:
 	cd backend && go run ./cmd/server/main.go

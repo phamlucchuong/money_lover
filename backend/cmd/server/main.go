@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"chuongpl/quan-ly-chi-tieu/internal/config"
 	"chuongpl/quan-ly-chi-tieu/internal/logger"
@@ -14,7 +17,35 @@ import (
 	"chuongpl/quan-ly-chi-tieu/internal/server"
 )
 
+// runHealthcheck probes the local /health endpoint for compose/docker
+// HEALTHCHECK in the distroless runtime (no shell/curl/wget available).
+// Usage in compose: test: ["CMD", "/usr/local/bin/server", "-healthcheck"]
+func runHealthcheck() {
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	client := http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Get(fmt.Sprintf("http://localhost:%s/health", port))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "healthcheck failed:", err)
+		os.Exit(1)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		fmt.Fprintln(os.Stderr, "healthcheck unhealthy:", resp.Status)
+		os.Exit(1)
+	}
+	os.Exit(0)
+}
+
 func main() {
+	for _, arg := range os.Args[1:] {
+		if arg == "-healthcheck" || arg == "--healthcheck" {
+			runHealthcheck()
+		}
+	}
+
 	cfg, err := config.LoadConfig()
 	if err != nil {
 		slog.Error("fail to load config", slog.Any("error", err))

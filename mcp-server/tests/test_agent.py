@@ -31,6 +31,26 @@ async def test_sdk_tool_binds_token_and_calls_backend():
 
 
 @pytest.mark.asyncio
+async def test_sdk_tools_full_parity():
+    client = ok_client({"ok": True})
+    sdk_tools = agent.build_sdk_tools(client, "tok")
+    by_name = {t.name: t for t in sdk_tools}
+    # MCP parity: every domain must be reachable from the agent.
+    for name in [
+        "list_wallets", "get_wallet", "wallet_summary",
+        "create_wallet", "update_wallet", "delete_wallet",
+        "transfer_wallet", "freeze_wallet", "unfreeze_wallet",
+        "list_categories", "category_tree", "get_category",
+        "create_category", "update_category", "delete_category",
+        "list_transactions", "get_transaction",
+        "create_transaction", "update_transaction", "delete_transaction",
+        "transaction_summary",
+        "create_telegram_link_code", "get_telegram_account", "unlink_telegram",
+    ]:
+        assert name in by_name, f"agent missing tool {name}"
+
+
+@pytest.mark.asyncio
 async def test_run_chat_assembles_reply():
     from claude_agent_sdk import AssistantMessage, ResultMessage, TextBlock
 

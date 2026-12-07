@@ -51,6 +51,15 @@ else
   echo "  frontend/.env already exists, skipping"
 fi
 
+if [ ! -f mcp-server/.env ]; then
+  if [ -f mcp-server/.env.example ]; then
+    cp mcp-server/.env.example mcp-server/.env
+    echo "  Created mcp-server/.env from mcp-server/.env.example"
+  fi
+else
+  echo "  mcp-server/.env already exists, skipping"
+fi
+
 # 5. Start infrastructure
 echo "[5/5] Starting Docker infrastructure..."
 echo ""
@@ -87,12 +96,14 @@ echo ""
 echo "Next steps:"
 echo "  1. Start Docker infrastructure (if not done): docker compose -f docker-compose.yaml up -d"
 echo "  2. Wait for services to be healthy: docker compose -f docker-compose.yaml ps"
-echo "  3. Init PostgreSQL database (first time only): bash infra/scripts/init-postgresql.sh"
-echo "  4. Start backend: cd backend && air"
-echo "  5. Start frontend: cd frontend && pnpm dev"
+echo "  3. Run DB migrations (first time only): make migrate-up"
+echo "  4. Start backend: make run-be (http://localhost:8080, health: /health)"
+echo "  5. Start MCP + agent (optional): make mcp-dev (http://localhost:8001, health: /health, chat: /chat)"
+echo "  6. Start frontend: cd frontend && pnpm dev"
 echo ""
 echo "Ports:"
 echo "  web:        http://localhost:3000"
 echo "  backend:    http://localhost:8080"
-echo "  PostgreSQL: localhost:5432 (postgresql) / localhost:5433 (odoo-db)"
+echo "  mcp-server: http://localhost:8001"
+echo "  PostgreSQL: localhost:5432"
 echo "  Redis:      localhost:6379"

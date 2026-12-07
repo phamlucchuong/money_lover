@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"chuongpl/quan-ly-chi-tieu/internal/config"
@@ -79,15 +80,7 @@ func (h *Handler) Login(c *echo.Context) error {
 }
 
 func (h *Handler) RefreshToken(c *echo.Context) error {
-	refreshToken, err := c.Cookie("refresh_token")
-	if err != nil {
-		if errors.Is(err, http.ErrNoCookie) {
-			return pkg.JSONError(c, http.StatusUnauthorized, pkg.CodeUnauthorized, "missing refresh token")
-		}
-		return pkg.JSONError(c, http.StatusBadRequest, pkg.CodeBadRequest, "invalid request data")
-	}
-
-	rawrefreshToken := refreshToken.Value
+	rawrefreshToken := refreshTokenFromRequest(c)
 	if rawrefreshToken == "" {
 		return pkg.JSONError(c, http.StatusUnauthorized, pkg.CodeUnauthorized, "missing refresh token")
 	}
@@ -128,19 +121,27 @@ func (h *Handler) Logout(c *echo.Context) error {
 		}
 	}
 
-	ClearAuthCookies(c)
+	ClearAuthCookies(c, h.cfg)
 	return pkg.JSONOK(c, map[string]string{"message": "logged out successfully"})
 }
 
+func cookieAttrs(cfg *config.Config) (secure bool, sameSite http.SameSite) {
+	if cfg != nil && cfg.Environment == "production" {
+		return true, http.SameSiteStrictMode
+	}
+	return false, http.SameSiteLaxMode
+}
+
 func setAuthCookies(c *echo.Context, cfg *config.Config, accessToken, refreshToken string) {
+	secure, sameSite := cookieAttrs(cfg)
 	accessCookie := &http.Cookie{
 		Name:     "access_token",
 		Value:    accessToken,
 		Path:     "/",
 		Expires:  time.Now().Add(time.Duration(cfg.AccessTokenExpiration) * time.Minute),
 		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteStrictMode,
+		Secure:   secure,
+		SameSite: sameSite,
 	}
 	c.SetCookie(accessCookie)
 
@@ -150,20 +151,47 @@ func setAuthCookies(c *echo.Context, cfg *config.Config, accessToken, refreshTok
 		Path:     "/",
 		Expires:  time.Now().Add(time.Duration(cfg.RefreshTokenExpiration) * time.Minute),
 		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteStrictMode,
+		Secure:   secure,
+		SameSite: sameSite,
 	}
 	c.SetCookie(refreshCookie)
 }
 
-func ClearAuthCookies(c *echo.Context) {
-	cookie := &http.Cookie{
-		Name:     "access_token",
-		Value:    "",
-		Path:     "/",
-		Expires:  time.Unix(0, 0),
-		MaxAge:   -1,
-		HttpOnly: true,
+func ClearAuthCookies(c *echo.Context, cfg *config.Config) {
+	// Path must match setAuthCookies otherwise browsers keep the original.
+	secure, sameSite := cookieAttrs(cfg)
+	for _, name := range []string{"access_token", "refresh_token"} {
+		c.SetCookie(&http.Cookie{
+			Name:     name,
+			Value:    "",
+			Path:     "/",
+			Expires:  time.Unix(0, 0),
+			MaxAge:   -1,
+			HttpOnly: true,
+			Secure:   secure,
+			SameSite: sameSite,
+		})
 	}
-	c.SetCookie(cookie)
+}
+
+// refreshTokenFromRequest accepts the refresh token from (in order):
+// 1. refresh_token cookie (web browsers),
+// 2. Authorization: Bearer <token> header (mobile/API clients),
+// 3. JSON body {"refresh_token": "..."} (non-browser clients).
+func refreshTokenFromRequest(c *echo.Context) string {
+	if cookie, err := c.Cookie("refresh_token"); err == nil && cookie.Value != "" {
+		return cookie.Value
+	}
+	if h := c.Request().Header.Get("Authorization"); h != "" {
+		if strings.HasPrefix(strings.ToLower(h), "bearer ") && len(h) > 7 {
+			if token := strings.TrimSpace(h[7:]); token != "" {
+				return token
+			}
+		}
+	}
+	var body RefreshTokenRequest
+	if err := c.Bind(&body); err == nil && body.RefreshToken != "" {
+		return body.RefreshToken
+	}
+	return ""
 }
