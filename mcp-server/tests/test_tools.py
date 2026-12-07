@@ -109,3 +109,43 @@ async def test_summary_and_tree_paths():
         "/api/v1/transactions/summary",
     ]
     await client.close()
+
+
+@pytest.mark.asyncio
+async def test_get_single_paths():
+    paths = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.path)
+        return ok({"id": "x"})
+
+    client = make_client(handler)
+    await tools.core_get_wallet(client, "tok", "w1")
+    await tools.core_get_category(client, "tok", "c1")
+    await tools.core_get_transaction(client, "tok", "t1")
+    assert paths == [
+        "/api/v1/wallets/w1",
+        "/api/v1/transaction-categories/c1",
+        "/api/v1/transactions/t1",
+    ]
+    await client.close()
+
+
+@pytest.mark.asyncio
+async def test_telegram_paths():
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path))
+        return ok({"linked": False})
+
+    client = make_client(handler)
+    await tools.core_create_telegram_link_code(client, "tok")
+    await tools.core_get_telegram_account(client, "tok")
+    await tools.core_unlink_telegram(client, "tok")
+    assert seen == [
+        ("POST", "/api/v1/telegram/link-code"),
+        ("GET", "/api/v1/telegram/account"),
+        ("DELETE", "/api/v1/telegram/account"),
+    ]
+    await client.close()
