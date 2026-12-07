@@ -31,7 +31,7 @@ func runHealthcheck() {
 		fmt.Fprintln(os.Stderr, "healthcheck failed:", err)
 		os.Exit(1)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		fmt.Fprintln(os.Stderr, "healthcheck unhealthy:", resp.Status)
 		os.Exit(1)
