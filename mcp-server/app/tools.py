@@ -106,6 +106,10 @@ async def core_update_category(client: BackendClient, token: str, category_id: s
     return await client.put(f"/api/v1/transaction-categories/{category_id}", token, json=_params(**fields))
 
 
+async def core_get_category(client: BackendClient, token: str, category_id: str) -> Any:
+    return await client.get(f"/api/v1/transaction-categories/{category_id}", token)
+
+
 async def core_delete_category(client: BackendClient, token: str, category_id: str) -> Any:
     return await client.delete(f"/api/v1/transaction-categories/{category_id}", token)
 
@@ -144,6 +148,10 @@ async def core_update_transaction(client: BackendClient, token: str, transaction
     return await client.put(f"/api/v1/transactions/{transaction_id}", token, json=_params(**fields))
 
 
+async def core_get_transaction(client: BackendClient, token: str, transaction_id: str) -> Any:
+    return await client.get(f"/api/v1/transactions/{transaction_id}", token)
+
+
 async def core_delete_transaction(client: BackendClient, token: str, transaction_id: str) -> Any:
     return await client.delete(f"/api/v1/transactions/{transaction_id}", token)
 
@@ -155,6 +163,19 @@ async def core_transaction_summary(
     return await client.get("/api/v1/transactions/summary", token, params=_params(
         wallet_id=wallet_id, date_from=date_from, date_to=date_to,
     ))
+
+
+# ---------------------------------------------------------------- telegram
+async def core_create_telegram_link_code(client: BackendClient, token: str) -> Any:
+    return await client.post("/api/v1/telegram/link-code", token)
+
+
+async def core_get_telegram_account(client: BackendClient, token: str) -> Any:
+    return await client.get("/api/v1/telegram/account", token)
+
+
+async def core_unlink_telegram(client: BackendClient, token: str) -> Any:
+    return await client.delete("/api/v1/telegram/account", token)
 
 
 # ------------------------------------------------------- MCP registration
@@ -262,6 +283,11 @@ def register_tools(server: MCPServer, client: BackendClient) -> MCPServer:
         return await core_delete_category(client, token, category_id)
 
     @server.tool()
+    async def get_category(token: str, category_id: str) -> dict:
+        """Get one transaction group by ID."""
+        return await core_get_category(client, token, category_id)
+
+    @server.tool()
     async def list_transactions(
         token: str, wallet_id: str | None = None, category_id: str | None = None,
         type: str | None = None, date_from: str | None = None, date_to: str | None = None,
@@ -314,11 +340,31 @@ def register_tools(server: MCPServer, client: BackendClient) -> MCPServer:
         return await core_delete_transaction(client, token, transaction_id)
 
     @server.tool()
+    async def get_transaction(token: str, transaction_id: str) -> dict:
+        """Get one transaction by ID."""
+        return await core_get_transaction(client, token, transaction_id)
+
+    @server.tool()
     async def transaction_summary(
         token: str, wallet_id: str | None = None,
         date_from: str | None = None, date_to: str | None = None,
     ) -> dict:
         """Totals by type and currency plus net balance (report-excluded transactions ignored)."""
         return await core_transaction_summary(client, token, wallet_id, date_from, date_to)
+
+    @server.tool()
+    async def create_telegram_link_code(token: str) -> dict:
+        """Create a short-lived code to link a Telegram account (valid 10 minutes)."""
+        return await core_create_telegram_link_code(client, token)
+
+    @server.tool()
+    async def get_telegram_account(token: str) -> dict:
+        """Get the linked Telegram account, if any."""
+        return await core_get_telegram_account(client, token)
+
+    @server.tool()
+    async def unlink_telegram(token: str) -> dict:
+        """Unlink the Telegram account from the current user."""
+        return await core_unlink_telegram(client, token)
 
     return server
