@@ -26,6 +26,8 @@ type Config struct {
 	TelegramBotToken       string   `mapstructure:"TELEGRAM_BOT_TOKEN"`
 	TelegramEnabled        bool     `mapstructure:"TELEGRAM_ENABLED"`
 	TelegramAPIBase        string   `mapstructure:"TELEGRAM_API_BASE"`
+	TelegramWebhookURL     string   `mapstructure:"TELEGRAM_WEBHOOK_URL"`
+	TelegramWebhookSecret  string   `mapstructure:"TELEGRAM_WEBHOOK_SECRET"`
 }
 
 func LoadConfig() (*Config, error) {
@@ -50,6 +52,8 @@ func LoadConfig() (*Config, error) {
 	viper.SetDefault("TELEGRAM_BOT_TOKEN", "")
 	viper.SetDefault("TELEGRAM_ENABLED", false)
 	viper.SetDefault("TELEGRAM_API_BASE", "https://api.telegram.org")
+	viper.SetDefault("TELEGRAM_WEBHOOK_URL", "")
+	viper.SetDefault("TELEGRAM_WEBHOOK_SECRET", "")
 
 	_ = viper.ReadInConfig()
 
