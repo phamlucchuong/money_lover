@@ -1,6 +1,8 @@
 package config
 
 import (
+	"os"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/viper"
@@ -54,6 +56,20 @@ func LoadConfig() (*Config, error) {
 	cfg := &Config{}
 	if err := viper.Unmarshal(cfg); err != nil {
 		return nil, err
+	}
+
+	// Back-compat: older .env.example used JWT_ACCESS_TOKEN_EXPIRATION /
+	// JWT_REFRESH_TOKEN_EXPIRATION while Config uses ACCESS_TOKEN_EXPIRATION /
+	// REFRESH_TOKEN_EXPIRATION. Accept both so existing env files keep working.
+	if v := strings.TrimSpace(os.Getenv("JWT_ACCESS_TOKEN_EXPIRATION")); v != "" {
+		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 0 {
+			cfg.AccessTokenExpiration = n
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("JWT_REFRESH_TOKEN_EXPIRATION")); v != "" {
+		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 0 {
+			cfg.RefreshTokenExpiration = n
+		}
 	}
 
 	if len(cfg.AllowedOrigins) == 1 {
