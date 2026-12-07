@@ -6,9 +6,8 @@ services:
       - backend/.env
     volumes:
       - postgresql_data:/var/lib/postgresql/data
-      # - ./infra/postgres/init-db.sql:/docker-entrypoint-initdb.d/01-init.sql
-    ports:
-      - "${POSTGRESQL_PORT:-5432}:5432"
+    # No ports published: DB is reachable only inside backend-net.
+    # Debug from the host via: docker compose -f docker-compose.prod.yaml exec postgresql pg_isready
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "$$POSTGRES_USER", "-d", "$$POSTGRES_DB"]
       interval: 10s
@@ -24,8 +23,7 @@ services:
     command: redis-server --appendonly yes --loglevel warning
     volumes:
       - redis_data:/data
-    ports:
-      - "${REDIS_PORT:-6379}:6379"
+    # No ports published: reachable only inside backend-net.
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -35,15 +33,23 @@ services:
     networks:
       - backend-net
 
-  keycloak:
-    image: quay.io/keycloak/keycloak:latest
-    command: start-dev
-    environment:
-      KC_DB: dev-file
-      KEYCLOAK_ADMIN: admin
-      KEYCLOAK_ADMIN_PASSWORD: admin
-    ports:
-      - "8080:8080"
+  # Applies backend/migrations/* on every deploy. Exits 0 when the
+  # schema is up to date (migrate is idempotent via schema_migrations).
+  migrate:
+    image: migrate/migrate:v4.18.2
+    container_name: migrate
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    env_file:
+      - backend/.env
+    volumes:
+      - ./backend/migrations:/migrations:ro
+      - ./deploy/migrate.sh:/run-migrate.sh:ro
+    entrypoint: ["sh", "/run-migrate.sh"]
+    restart: "no"
+    networks:
+      - backend-net
 
   backend:
     build:
@@ -51,21 +57,78 @@ services:
       dockerfile: Dockerfile
     image: quan-ly-chi-tieu-api:latest
     container_name: backend
-    # Override POSTGRES_HOST so the backend reaches Postgres via the compose
-    # network DNS name "postgresql" rather than localhost (localhost inside
-    # the container points to the container itself, not the host or siblings).
+    # Override hosts so the backend reaches siblings via the compose
+    # network DNS names rather than localhost.
     environment:
       POSTGRES_HOST: postgresql
-      ENVIRONMENT: development
+      REDIS_HOST: redis
+      ENVIRONMENT: production
+      PORT: "8080"
     env_file:
       - backend/.env
-    ports:
-      - "${PORT:-8080}:8080"
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       postgresql:
         condition: service_healthy
       redis:
         condition: service_healthy
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/server", "-healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+    networks:
+      - backend-net
+
+  mcp-server:
+    build:
+      context: ./mcp-server
+      dockerfile: Dockerfile
+    image: money-lover-mcp:latest
+    container_name: mcp-server
+    environment:
+      BACKEND_URL: http://backend:8080
+      PORT: "8001"
+    env_file:
+      - mcp-server/.env
+    depends_on:
+      backend:
+        condition: service_healthy
+    expose:
+      - "8001"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=5)\""]
+      interval: 20s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - backend-net
+
+  # Single public entrypoint: 80/443 only. Caddy gets automatic HTTPS
+  # when SITE_ADDRESS is a real domain (e.g. money.example.com).
+  # For IP-only EC2 without a domain, leave SITE_ADDRESS empty to serve plain HTTP on :80.
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy
+    depends_on:
+      - backend
+      - mcp-server
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
     restart: unless-stopped
     networks:
       - backend-net
@@ -73,6 +136,8 @@ services:
 volumes:
   postgresql_data:
   redis_data:
+  caddy_data:
+  caddy_config:
 
 networks:
   backend-net:
